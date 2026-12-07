@@ -1,0 +1,47 @@
+[package]
+name = "agent-mem"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.78"
+license = "MIT"
+authors = ["qinjiaw <9279521+qinjiaw@users.noreply.github.com>"]
+description = "Local-first, single-binary multi-Agent unified memory engine (SQLite WAL + Tantivy CJK + Obsidian-compatible Markdown + FSEvents + MCP)"
+readme = "README.md"
+repository = "https://github.com/qinjiaw/agent-mem"
+homepage = "https://github.com/qinjiaw/agent-mem"
+keywords = ["mcp", "ai-agent", "memory", "sqlite", "tantivy"]
+categories = ["command-line-utilities", "database"]
+exclude = [".github/*", "docs/*", "examples/*"]
+
+[[bin]]
+name = "agent-mem"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1.0"
+chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4.5", features = ["derive"] }
+dirs = "5.0"
+fs2 = "0.4"
+hex = "0.4"
+jieba-rs = "0.7"
+notify = "6.1"
+once_cell = "1.19"
+regex = "1.10"
+rusqlite = { version = "0.32", features = ["bundled", "backup"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+serde_yaml = "0.9"
+sha2 = "0.10"
+tantivy = "0.22"
+tar = "0.4"
+toml_edit = "0.22"
+uuid = { version = "1.10", features = ["v4"] }
+walkdir = "2.5"
+zstd = "0.13"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true

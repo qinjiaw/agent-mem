@@ -1,0 +1,3 @@
+[mcp_servers.agent-mem]
+command = "/path/to/.agent-mem/bin/agent-mem"
+args = ["mcp"]

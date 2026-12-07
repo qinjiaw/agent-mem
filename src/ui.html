@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Agent-Mem 统一记忆台账与功能控制台</title>
+<style>
+  :root {
+    --bg: #0f1117; --panel: #171a23; --panel-2: #1e2230; --border: #2a3042;
+    --text: #e6e9f2; --muted: #939bb0; --accent: #6aa6ff; --accent-2: #5ce1e6;
+    --ok: #3dd68c; --warn: #f5b951; --err: #f06a6a;
+    --codex: #7c8cff; --claude: #e69d5c; --ag: #4cd4a9; --l2: #c678dd;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 14px 24px; background: var(--panel); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 20; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand h1 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -0.2px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); }
+  .pill.ok { color: var(--ok); border-color: rgba(61,214,140,.35); background: rgba(61,214,140,.08); }
+  .pill.err { color: var(--err); border-color: rgba(240,106,106,.35); }
+  nav { display: flex; gap: 6px; padding: 10px 24px; background: var(--panel); border-bottom: 1px solid var(--border); overflow-x: auto; }
+  nav button { background: transparent; border: 1px solid transparent; color: var(--muted); padding: 7px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; white-space: nowrap; }
+  nav button:hover { color: var(--text); background: var(--panel-2); }
+  nav button.active { color: #fff; background: rgba(106,166,255,.16); border-color: rgba(106,166,255,.45); }
+  main { max-width: 1380px; margin: 0 auto; padding: 20px 24px 60px; }
+  .tab { display: none; }
+  .tab.active { display: block; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 20px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .kpi-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .kpi-val { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; }
+  .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; align-items: center; }
+  input, select, textarea { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 13px; font-family: inherit; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  .btn { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; cursor: pointer; font-size: 13px; font-weight: 500; }
+  .btn:hover { border-color: var(--accent); color: #fff; }
+  .btn.primary { background: var(--accent); color: #0b1020; border-color: var(--accent); font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.sm { padding: 4px 10px; font-size: 12px; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; background: var(--panel-2); }
+  tr:hover td { background: rgba(255,255,255,.025); }
+  tr.clickable { cursor: pointer; }
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 600; }
+  .b-codex { background: rgba(124,140,255,.18); color: var(--codex); }
+  .b-claude { background: rgba(230,157,92,.18); color: var(--claude); }
+  .b-antigravity { background: rgba(76,212,169,.18); color: var(--ag); }
+  .b-L2_card { background: rgba(198,120,221,.2); color: var(--l2); }
+  .b-open { background: rgba(245,185,81,.2); color: var(--warn); }
+  .b-closed { background: rgba(147,155,176,.16); color: var(--muted); }
+  .b-ok { background: rgba(61,214,140,.18); color: var(--ok); }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  .muted { color: var(--muted); }
+  .drawer-bg { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; justify-content: flex-end; z-index: 50; }
+  .drawer-bg.open { display: flex; }
+  .drawer { width: min(760px, 95vw); height: 100%; background: var(--panel); border-left: 1px solid var(--border); padding: 20px 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+  pre.doc-body { white-space: pre-wrap; word-break: break-word; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; line-height: 1.6; max-height: 70vh; overflow-y: auto; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .two-col { grid-template-columns: 1fr; } }
+  .form-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+  .form-row label { font-size: 12px; color: var(--muted); }
+  .pager { display: flex; align-items: center; gap: 10px; margin-top: 12px; justify-content: flex-end; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--ok); }
+  .toast { position: fixed; bottom: 20px; right: 20px; background: var(--panel-2); border: 1px solid var(--accent); padding: 10px 16px; border-radius: 10px; display: none; z-index: 60; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>Agent-Mem 统一记忆台账</h1>
+    <span class="pill ok" id="hdr-daemon"><span class="status-dot"></span>FSEvents 守护运行中</span>
+    <span class="pill" id="hdr-vault">~/.agent-mem/canonical</span>
+  </div>
+  <div style="display:flex; gap:8px;">
+    <button class="btn sm" onclick="quickOp('sync')">立即增量同步</button>
+    <button class="btn sm" onclick="quickOp('backup')">立即备份</button>
+    <button class="btn sm primary" onclick="switchTab('ops')">运维 & 功能手册</button>
+  </div>
+</header>
+
+<nav>
+  <button class="active" data-tab="overview" onclick="switchTab('overview')">总览台账</button>
+  <button data-tab="search" onclick="switchTab('search')">跨端检索 (Tantivy)</button>
+  <button data-tab="sessions" onclick="switchTab('sessions')">全部会话台账</button>
+  <button data-tab="memories" onclick="switchTab('memories')">全部记忆台账</button>
+  <button data-tab="handoffs" onclick="switchTab('handoffs')">跨端交接 (Handoffs)</button>
+  <button data-tab="ops" onclick="switchTab('ops')">运维工具 & 全功能清单</button>
+</nav>
+
+<main>
+  <!-- TAB 1: OVERVIEW -->
+  <section id="tab-overview" class="tab active">
+    <div class="grid" id="kpi-grid"></div>
+    <div class="two-col">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <h3 style="margin:0;">Agent APP 适配台账（桌面应用）</h3>
+          <button class="btn sm" onclick="quickOp('install_mcp')">一键补齐接入</button>
+        </div>
+        <table>
+          <thead><tr><th>桌面应用</th><th>安装</th><th>MCP 适配</th><th>说明 / 配置</th></tr></thead>
+          <tbody id="app-tbody"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0; margin-bottom:8px;">Agent CLI 适配台账（命令行工具）</h3>
+        <table>
+          <thead><tr><th>CLI 工具</th><th>安装路径</th><th>MCP 适配</th><th>配置文件</th></tr></thead>
+          <tbody id="cli-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="two-col" style="margin-top:16px;">
+      <div class="card">
+        <h3 style="margin-top:0;">数据源与守护健康状态</h3>
+        <div id="mcp-status"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;">进行中跨端任务交接（Handoffs）</h3>
+        <div id="ov-handoffs" class="muted">加载中...</div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h3 style="margin:0;">最近跨端会话（Codex / Claude / Antigravity）</h3>
+        <button class="btn sm" onclick="switchTab('sessions')">查看全部 →</button>
+      </div>
+      <table>
+        <thead><tr><th>来源端</th><th>项目</th><th>会话标题</th><th>轮次</th><th>更新时间</th></tr></thead>
+        <tbody id="ov-sessions"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- TAB 2: SEARCH -->
+  <section id="tab-search" class="tab">
+    <div class="toolbar">
+      <input id="q-input" style="flex:1; min-width:240px;" placeholder="输入中文或英文关键词（如：architecture、API design、记忆设计、handoff）..." onkeydown="if(event.key==='Enter') runSearch()" />
+      <select id="q-agent">
+        <option value="all">全部 Agent</option>
+        <option value="antigravity">Antigravity</option>
+        <option value="codex">Codex</option>
+        <option value="claude">Claude Code</option>
+      </select>
+      <select id="q-layer">
+        <option value="all">全部层级</option>
+        <option value="memory">仅记忆卡片/观测</option>
+        <option value="session">仅原始会话</option>
+        <option value="handoff">仅跨端交接</option>
+      </select>
+      <input id="q-project" style="width:150px;" placeholder="项目过滤(可选)" />
+      <button class="btn primary" onclick="runSearch()">检索</button>
+    </div>
+    <div id="search-meta" class="muted" style="margin-bottom:10px;">输入关键词即可在 1,300+ 条跨端文档中毫秒级检索。</div>
+    <table>
+      <thead><tr><th>得分</th><th>来源端 / 层级</th><th>项目</th><th>标题与摘要</th><th>更新时间</th></tr></thead>
+      <tbody id="search-tbody"></tbody>
+    </table>
+  </section>
+
+  <!-- TAB 3: SESSIONS LEDGER -->
+  <section id="tab-sessions" class="tab">
+    <div class="toolbar">
+      <select id="s-agent" onchange="sessOffset=0; loadSessions()">
+        <option value="all">全部 Agent</option>
+        <option value="codex">Codex</option>
+        <option value="antigravity">Antigravity</option>
+        <option value="claude">Claude Code</option>
+      </select>
+      <input id="s-proj" placeholder="按项目名过滤..." onkeydown="if(event.key==='Enter'){sessOffset=0;loadSessions()}" />
+      <button class="btn" onclick="sessOffset=0; loadSessions()">筛选</button>
+      <span id="s-total" class="muted"></span>
+    </div>
+    <table>
+      <thead><tr><th>来源端</th><th>项目</th><th>标题</th><th>轮次</th><th>更新时间</th><th>Session UID</th></tr></thead>
+      <tbody id="sessions-tbody"></tbody>
+    </table>
+    <div class="pager">
+      <button class="btn sm" onclick="if(sessOffset>=30){sessOffset-=30;loadSessions()}">上一页</button>
+      <span id="s-page" class="muted mono"></span>
+      <button class="btn sm" onclick="sessOffset+=30;loadSessions()">下一页</button>
+    </div>
+  </section>
+
+  <!-- TAB 4: MEMORIES LEDGER -->
+  <section id="tab-memories" class="tab">
+    <div class="toolbar">
+      <select id="m-layer" onchange="memOffset=0; loadMemories()">
+        <option value="all">全部层级</option>
+        <option value="L2_card">L2 自有共识卡片 (Obsidian)</option>
+        <option value="L1_imported_memory">L1 导入既有记忆</option>
+        <option value="L1_session_summary">L1 会话摘要</option>
+      </select>
+      <select id="m-agent" onchange="memOffset=0; loadMemories()">
+        <option value="all">全部来源端</option>
+        <option value="antigravity">Antigravity</option>
+        <option value="codex">Codex</option>
+        <option value="claude">Claude</option>
+        <option value="user">User</option>
+      </select>
+      <select id="m-state" onchange="memOffset=0; loadMemories()">
+        <option value="active">仅活跃 (active)</option>
+        <option value="all">全部状态</option>
+        <option value="superseded">已替代 (superseded)</option>
+        <option value="retired">已退役 (retired)</option>
+      </select>
+      <button class="btn primary" onclick="toggleCardForm()">+ 新建 L2 共识卡片</button>
+      <span id="m-total" class="muted"></span>
+    </div>
+
+    <div id="new-card-box" class="card" style="display:none; margin-bottom:16px;">
+      <h3 style="margin-top:0;">新建跨端 L2 白盒卡片（自动写入 ~/.agent-mem/canonical/cards/）</h3>
+      <div class="two-col">
+        <div class="form-row"><label>标题 *</label><input id="nc-title" placeholder="例如：本地服务端口分配约定" /></div>
+        <div class="form-row"><label>分类 *</label>
+          <select id="nc-cat"><option value="decision">decision（决策）</option><option value="project">project（项目档案）</option><option value="pattern">pattern（经验/避坑）</option><option value="profile">profile（个人偏好）</option></select>
+        </div>
+        <div class="form-row"><label>归属项目（逗号分隔；选全局则可留空）</label><input id="nc-proj" placeholder="my-app, notes" /></div>
+        <div class="form-row"><label>一句话摘要（<= 80 字）*</label><input id="nc-summary" placeholder="简洁概括核心结论，供 INDEX.md 展示" /></div>
+      </div>
+      <div class="form-row"><label>正文内容（Markdown）*</label><textarea id="nc-body" rows="4" placeholder="记录事实依据、决策边界、适用条件..."></textarea></div>
+      <div style="display:flex; gap:14px; align-items:center;">
+        <label><input type="checkbox" id="nc-global" /> 全局生效 (global_scope)</label>
+        <label><input type="checkbox" id="nc-pin" /> 常驻置顶 Pin（配额上限 12）</label>
+        <button class="btn primary" onclick="submitCard()">保存卡片</button>
+        <button class="btn" onclick="toggleCardForm()">取消</button>
+      </div>
+    </div>
+
+    <table>
+      <thead><tr><th>层级 / 来源</th><th>分类</th><th>标题与摘要</th><th>项目</th><th>状态 / Pin</th><th>更新时间</th><th>操作</th></tr></thead>
+      <tbody id="memories-tbody"></tbody>
+    </table>
+    <div class="pager">
+      <button class="btn sm" onclick="if(memOffset>=40){memOffset-=40;loadMemories()}">上一页</button>
+      <span id="m-page" class="muted mono"></span>
+      <button class="btn sm" onclick="memOffset+=40;loadMemories()">下一页</button>
+    </div>
+  </section>
+
+  <!-- TAB 5: HANDOFFS -->
+  <section id="tab-handoffs" class="tab">
+    <div class="toolbar">
+      <button class="btn primary" onclick="toggleHoForm()">+ 新建跨工具交接单</button>
+      <span class="muted">当一个 Agent 订阅额度用完需切到另一个工具继续时使用（7 天自动过期归档，不污染长期记忆）</span>
+    </div>
+    <div id="new-ho-box" class="card" style="display:none; margin-bottom:16px;">
+      <h3 style="margin-top:0;">新建跨端任务交接单</h3>
+      <div class="two-col">
+        <div class="form-row"><label>任务标题 *</label><input id="ho-title" /></div>
+        <div class="form-row"><label>项目 *</label><input id="ho-proj" value="workspace" /></div>
+        <div class="form-row"><label>当前来源 Agent</label><select id="ho-from"><option value="codex">codex</option><option value="claude">claude</option><option value="antigravity">antigravity</option><option value="user">user</option></select></div>
+        <div class="form-row"><label>目标 (Goal)</label><input id="ho-goal" /></div>
+      </div>
+      <div class="two-col">
+        <div class="form-row"><label>已完成 (Done)</label><textarea id="ho-done" rows="3"></textarea></div>
+        <div class="form-row"><label>下一步 (Next Steps) *</label><textarea id="ho-next" rows="3"></textarea></div>
+      </div>
+      <div class="form-row"><label>卡点 / 注意事项 (Blockers)</label><input id="ho-block" /></div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn primary" onclick="submitHandoff()">创建交接单</button>
+        <button class="btn" onclick="toggleHoForm()">取消</button>
+      </div>
+    </div>
+    <table>
+      <thead><tr><th>状态</th><th>项目</th><th>来源 → 认领</th><th>标题 / 下一步</th><th>过期时间</th><th>操作</th></tr></thead>
+      <tbody id="handoffs-tbody"></tbody>
+    </table>
+  </section>
+
+  <!-- TAB 6: OPS & FEATURE CATALOG -->
+  <section id="tab-ops" class="tab">
+    <div class="two-col">
+      <div class="card">
+        <h3 style="margin-top:0;">一键运维控制台</h3>
+        <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <button class="btn primary" onclick="runOps('sync')">增量同步 (sync)</button>
+          <button class="btn" onclick="runOps('install_mcp')">一键补齐 APP/CLI 接入</button>
+          <button class="btn" onclick="runOps('lint')">Karpathy 体检 (lint)</button>
+          <button class="btn" onclick="runOps('gc')">0-LLM 扫地 (gc)</button>
+          <button class="btn" onclick="runOps('backup')">在线备份 (.amem.tar.zst)</button>
+          <button class="btn" onclick="if(confirm('将清空衍生 SQLite+Tantivy 索引并从源文件100%重建，继续？')) runOps('rebuild')">全量删库重建 (rebuild)</button>
+        </div>
+        <pre id="ops-out" class="doc-body" style="max-height:280px;">点击上方任意按钮查看实时执行回执...</pre>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;">本地灾备快照列表（~/.agent-mem/backups/）</h3>
+        <table>
+          <thead><tr><th>层级</th><th>文件名</th><th>大小</th></tr></thead>
+          <tbody id="backups-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px;">
+      <h3 style="margin-top:0;">完整功能清单（7 个 MCP 工具 + 全部 CLI 命令）</h3>
+      <div class="two-col">
+        <div>
+          <h4 style="margin:6px 0 8px; color:var(--accent);">三端 MCP 工具（Codex / Claude / Antigravity 共用）</h4>
+          <table>
+            <thead><tr><th>工具名</th><th>用途</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">mem_overview</td><td>读 Core INDEX.md + 进行中交接 + 最近跨端会话（<=3500字）</td></tr>
+              <tr><td class="mono">mem_search</td><td>Tantivy 中英双语混合检索，支持按端/层级/项目/双时态过滤</td></tr>
+              <tr><td class="mono">mem_get</td><td>渐进展开单张卡片（含关系边）、交接单或会话分页轮次</td></tr>
+              <tr><td class="mono">mem_save</td><td>写 L2 白盒卡片（门禁强制 Scope、Pin 硬上限、自动脱敏）</td></tr>
+              <tr><td class="mono">mem_handoff</td><td>跨工具交接状态机（create / claim / close，7天自动TTL）</td></tr>
+              <tr><td class="mono">mem_deprecate</td><td>双时态软替代（superseded/retired）或归档噪声会话</td></tr>
+              <tr><td class="mono">mem_sync</td><td>立即触发一次增量同步（作为 FSEvents 实时监听的兜底）</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <h4 style="margin:6px 0 8px; color:var(--accent-2);">终端 CLI 与迁移命令（agent-mem）</h4>
+          <pre class="doc-body" style="max-height:320px;"># 打开本可视化台账控制台
+agent-mem ui
+
+# 检索 / 总览 / 展开详情
+agent-mem search "关键词" [--agent codex|claude|antigravity]
+agent-mem overview
+agent-mem show &lt;id&gt; [--turn-start 0 --turn-limit 12]
+
+# 写入与治理
+agent-mem save --title "..." --category decision --project workspace --summary "..." --content "..."
+agent-mem handoff --action create --title "..." --project workspace --from-agent codex --next-steps "..."
+agent-mem lint --report
+agent-mem gc
+
+# 备份 / 跨机迁移 / 零锁定导出 / 删库重建
+agent-mem backup [--out ~/Desktop/mem.amem.tar.zst]
+agent-mem restore &lt;bundle.amem.tar.zst&gt; [--verify-only]
+agent-mem export --format jsonl|markdown|mem0 --out /tmp/export
+agent-mem rebuild
+
+# 守护进程与三端接入
+agent-mem doctor
+agent-mem daemon status|stop|install-launchagent
+agent-mem install-mcp --with-rules
+agent-mem uninstall-mcp</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- DETAIL DRAWER -->
+<div class="drawer-bg" id="drawer-bg" onclick="if(event.target===this) closeDrawer()">
+  <div class="drawer">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <div>
+        <div id="dr-title" style="font-size:16px; font-weight:650;">详情</div>
+        <div id="dr-id" class="mono muted"></div>
+      </div>
+      <button class="btn sm" onclick="closeDrawer()">关闭 ✕</button>
+    </div>
+    <div id="dr-pager" style="display:none; gap:8px; align-items:center;">
+      <button class="btn sm" onclick="pageSession(-20)">← 上 20 轮</button>
+      <span id="dr-turn-info" class="mono muted"></span>
+      <button class="btn sm" onclick="pageSession(20)">下 20 轮 →</button>
+    </div>
+    <pre id="dr-body" class="doc-body"></pre>
+    <div id="dr-edges"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let sessOffset = 0, memOffset = 0;
+let curDetailId = '', curTurnStart = 0, curTotalTurns = 0;
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function fmtDate(s) { return (s || '').slice(0, 16).replace('T', ' '); }
+function fmtBytes(b) { return b > 1048576 ? (b/1048576).toFixed(2)+' MB' : (b/1024).toFixed(1)+' KB'; }
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 2600);
+}
+function agentBadge(a) {
+  return `<span class="badge b-${esc(a)}">${esc(a)}</span>`;
+}
+function switchTab(name) {
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + name));
+  if (name === 'overview') loadOverview();
+  if (name === 'sessions') loadSessions();
+  if (name === 'memories') loadMemories();
+  if (name === 'handoffs') loadHandoffs();
+  if (name === 'ops') loadBackups();
+}
+
+async function api(url, opts) {
+  const r = await fetch(url, opts);
+  const d = await r.json();
+  if (!r.ok || d.error) throw new Error(d.error || ('HTTP ' + r.status));
+  return d;
+}
+
+async function loadOverview() {
+  try {
+    const doc = await api('/api/doctor');
+    const st = doc.stats || {};
+    const byA = Object.fromEntries(st.sessions_by_agent || []);
+    document.getElementById('hdr-vault').textContent = doc.canonical_vault_dir;
+    const dm = document.getElementById('hdr-daemon');
+    dm.className = 'pill ' + (doc.daemon_running ? 'ok' : 'err');
+    dm.innerHTML = `<span class="status-dot" style="background:${doc.daemon_running?'var(--ok)':'var(--err)'}"></span>${doc.daemon_running?'FSEvents 守护运行中':'守护未运行'}`;
+
+    document.getElementById('kpi-grid').innerHTML = `
+      <div class="card"><div class="kpi-label">跨端总会话</div><div class="kpi-val">${st.sessions_total||0}</div><div class="kpi-sub">Codex ${byA.codex||0} · Antigravity ${byA.antigravity||0} · Claude ${byA.claude||0}</div></div>
+      <div class="card"><div class="kpi-label">已索引对话轮次</div><div class="kpi-val">${(st.turns_total||0).toLocaleString()}</div><div class="kpi-sub">Tantivy 总文档 ${doc.tantivy_docs||0}</div></div>
+      <div class="card"><div class="kpi-label">统一记忆条目</div><div class="kpi-val">${st.memories_total||0}</div><div class="kpi-sub">L2 共识 ${st.memories_l2_active||0} (Pin ${st.memories_pinned||0}/12) · 导入 ${st.memories_imported||0}</div></div>
+      <div class="card"><div class="kpi-label">Karpathy Lint 健康分</div><div class="kpi-val" style="color:${doc.lint_health_score>=90?'var(--ok)':'var(--warn)'}">${doc.lint_health_score}/100</div><div class="kpi-sub">异常项 ${doc.lint_issue_count} · SQLite ${doc.sqlite_integrity}</div></div>
+      <div class="card"><div class="kpi-label">进行中跨端交接</div><div class="kpi-val">${st.handoffs_open||0}</div><div class="kpi-sub">累计交接 ${st.handoffs_total||0} · 关系边 ${st.edges_total||0}</div></div>
+    `;
+    const apps = doc.agent_apps || [];
+    const clis = doc.agent_clis || [];
+    const renderMcpBadge = (x) => {
+      if (!x.mcp_supported) return '<span class="badge b-closed">不支持本地MCP</span>';
+      if (x.mcp_registered) return '<span class="badge b-ok">已接入</span>';
+      return '<span class="badge b-open">未接入</span>';
+    };
+    document.getElementById('app-tbody').innerHTML = apps.map(a => `
+      <tr>
+        <td><b>${esc(a.name)}</b></td>
+        <td><span class="badge ${a.installed?'b-ok':'b-closed'}">${a.installed?'已安装':'未安装'}</span></td>
+        <td>${renderMcpBadge(a)}</td>
+        <td><div style="font-size:12px;">${esc(a.note)}</div><div class="mono muted" style="font-size:11px;">${esc(a.config_path)}</div></td>
+      </tr>`).join('');
+    document.getElementById('cli-tbody').innerHTML = clis.map(c => `
+      <tr>
+        <td><b>${esc(c.name)}</b></td>
+        <td class="mono" style="font-size:11px;">${esc(c.path)}</td>
+        <td>${renderMcpBadge(c)}</td>
+        <td class="mono muted" style="font-size:11px;">${esc(c.config_path)}</td>
+      </tr>`).join('');
+
+    const src = doc.sources_readable || {};
+    document.getElementById('mcp-status').innerHTML = `
+      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <span class="pill ${doc.daemon_running?'ok':'err'}">FSEvents 守护: ${doc.daemon_running?'运行中':'未运行'}</span>
+        <span class="pill ${doc.launchagent_installed?'ok':'err'}">LaunchAgent: ${doc.launchagent_installed?'已安装':'未安装'}</span>
+        <span class="pill ok">SQLite WAL: ${esc(doc.sqlite_integrity)}</span>
+      </div>
+      <div class="muted" style="font-size:12px;">
+        只读数据源：AG Brain(${src.antigravity_brain?'✓':'✗'}) · Codex Sessions(${src.codex_sessions?'✓':'✗'}) · Claude Projects(${src.claude_projects?'✓':'✗'}) · claude-mem.db(${src.claude_mem_db?'✓':'✗'}) · Obsidian antigravity-memory(${src.obsidian_antigravity_memory?'✓':'✗'})<br/>
+        最近备份：<span class="mono">${esc(doc.latest_backup)}</span>
+      </div>
+    `;
+
+    const ho = await api('/api/handoffs');
+    const openHo = (ho.items || []).filter(h => h.status === 'open' || h.status === 'claimed');
+    document.getElementById('ov-handoffs').innerHTML = openHo.length === 0
+      ? '<span class="muted">当前无进行中的跨端交接单。可在“跨端交接”页或任意 Agent 调 <code>mem_handoff</code> 创建。</span>'
+      : openHo.map(h => `<div style="padding:8px 0; border-bottom:1px solid var(--border); cursor:pointer;" onclick="openDetail('${esc(h.handoff_id)}')">
+          <span class="badge b-open">${esc(h.status)}</span> <b>${esc(h.title)}</b> <span class="muted">(${esc(h.project)} · from ${esc(h.from_agent)})</span>
+          <div class="muted" style="font-size:12px; margin-top:2px;">下一步：${esc(h.next_steps)}</div>
+        </div>`).join('');
+
+    const ss = await api('/api/sessions?limit=10&offset=0');
+    document.getElementById('ov-sessions').innerHTML = (ss.items || []).map(s => `
+      <tr class="clickable" onclick="openDetail('${esc(s.session_uid)}')">
+        <td>${agentBadge(s.agent)}</td>
+        <td class="mono">${esc(s.project)}</td>
+        <td>${esc(s.title)}</td>
+        <td class="mono">${s.turn_count}</td>
+        <td class="mono muted">${fmtDate(s.updated_at)}</td>
+      </tr>`).join('');
+  } catch (e) { toast('加载失败: ' + e.message); }
+}
+
+async function runSearch() {
+  const q = document.getElementById('q-input').value.trim();
+  if (!q) return;
+  const agent = document.getElementById('q-agent').value;
+  const layer = document.getElementById('q-layer').value;
+  const proj = document.getElementById('q-project').value.trim();
+  try {
+    const res = await api(`/api/search?q=${encodeURIComponent(q)}&agent=${agent}&layer=${layer}&project=${encodeURIComponent(proj)}&limit=25`);
+    document.getElementById('search-meta').textContent = `命中 ${res.hits.length} 条（候选 ${res.total_candidates} 条）`;
+    document.getElementById('search-tbody').innerHTML = res.hits.map(h => `
+      <tr class="clickable" onclick="openDetail('${esc(h.id)}')">
+        <td class="mono" style="color:var(--accent);">${h.score}</td>
+        <td>${agentBadge(h.agent)} <span class="badge b-${esc(h.layer)}">${esc(h.layer)}</span></td>
+        <td class="mono">${esc(h.project)}</td>
+        <td><div><b>${esc(h.title)}</b></div><div class="muted" style="font-size:12px;">${esc(h.summary)}</div></td>
+        <td class="mono muted">${fmtDate(h.updated_at)}</td>
+      </tr>`).join('') || '<tr><td colspan="5" class="muted">未找到匹配结果</td></tr>';
+  } catch (e) { toast('检索失败: ' + e.message); }
+}
+
+async function loadSessions() {
+  const agent = document.getElementById('s-agent').value;
+  const proj = document.getElementById('s-proj').value.trim();
+  try {
+    const res = await api(`/api/sessions?agent=${agent}&project=${encodeURIComponent(proj)}&limit=30&offset=${sessOffset}`);
+    document.getElementById('s-total').textContent = `共 ${res.total} 条会话`;
+    document.getElementById('s-page').textContent = `${sessOffset + 1} - ${Math.min(sessOffset + 30, res.total)} / ${res.total}`;
+    document.getElementById('sessions-tbody').innerHTML = (res.items || []).map(s => `
+      <tr class="clickable" onclick="openDetail('${esc(s.session_uid)}')">
+        <td>${agentBadge(s.agent)}</td>
+        <td class="mono">${esc(s.project)}</td>
+        <td>${esc(s.title)}</td>
+        <td class="mono">${s.turn_count}</td>
+        <td class="mono muted">${fmtDate(s.updated_at)}</td>
+        <td class="mono muted">${esc(s.session_uid.slice(0, 26))}...</td>
+      </tr>`).join('');
+  } catch (e) { toast(e.message); }
+}
+
+async function loadMemories() {
+  const layer = document.getElementById('m-layer').value;
+  const agent = document.getElementById('m-agent').value;
+  const state = document.getElementById('m-state').value;
+  try {
+    const res = await api(`/api/memories?layer=${layer}&agent=${agent}&state=${state}&limit=40&offset=${memOffset}`);
+    document.getElementById('m-total').textContent = `共 ${res.total} 条记忆`;
+    document.getElementById('m-page').textContent = `${memOffset + 1} - ${Math.min(memOffset + 40, res.total)} / ${res.total}`;
+    document.getElementById('memories-tbody').innerHTML = (res.items || []).map(m => {
+      const isL2 = m.layer === 'L2_card';
+      const projs = (m.scope_projects && m.scope_projects.length) ? m.scope_projects.join(', ') : 'global';
+      return `<tr class="clickable" onclick="openDetail('${esc(m.memory_uid)}')">
+        <td><span class="badge b-${esc(m.layer)}">${esc(m.layer)}</span> ${agentBadge(m.origin_agent)}</td>
+        <td class="mono">${esc(m.category)}</td>
+        <td><div><b>${esc(m.title)}</b></div><div class="muted" style="font-size:12px;">${esc(m.summary)}</div></td>
+        <td class="mono">${esc(projs)}</td>
+        <td><span class="badge ${m.memory_state==='active'?'b-ok':'b-closed'}">${esc(m.memory_state)}</span> ${m.pinned?'<span class="badge b-open">PIN</span>':''}</td>
+        <td class="mono muted">${fmtDate(m.updated_at)}</td>
+        <td onclick="event.stopPropagation()">
+          ${isL2 ? `<button class="btn sm" onclick="togglePin('${esc(m.memory_uid)}', ${!m.pinned})">${m.pinned?'取消Pin':'置顶'}</button>
+          <button class="btn sm" onclick="depItem('${esc(m.memory_uid)}')">归档</button>` : '<span class="muted" style="font-size:11px;">只读镜像</span>'}
+        </td>
+      </tr>`;
+    }).join('');
+  } catch (e) { toast(e.message); }
+}
+
+async function loadHandoffs() {
+  try {
+    const res = await api('/api/handoffs');
+    document.getElementById('handoffs-tbody').innerHTML = (res.items || []).map(h => `
+      <tr class="clickable" onclick="openDetail('${esc(h.handoff_id)}')">
+        <td><span class="badge ${h.status==='open'||h.status==='claimed'?'b-open':'b-closed'}">${esc(h.status)}</span></td>
+        <td class="mono">${esc(h.project)}</td>
+        <td>${agentBadge(h.from_agent)} → <span class="mono">${esc(h.claimed_by||'-')}</span></td>
+        <td><div><b>${esc(h.title)}</b></div><div class="muted" style="font-size:12px;">下一步：${esc(h.next_steps)}</div></td>
+        <td class="mono muted">${fmtDate(h.expires_at)}</td>
+        <td onclick="event.stopPropagation()">
+          ${h.status!=='closed' ? `<button class="btn sm" onclick="closeHandoff('${esc(h.handoff_id)}')">结单关闭</button>` : '<span class="muted">已结单</span>'}
+        </td>
+      </tr>`).join('') || '<tr><td colspan="6" class="muted">暂无交接记录</td></tr>';
+  } catch (e) { toast(e.message); }
+}
+
+async function loadBackups() {
+  try {
+    const res = await api('/api/backups');
+    document.getElementById('backups-tbody').innerHTML = (res.items || []).map(b => `
+      <tr><td class="mono">${esc(b.tier)}</td><td class="mono">${esc(b.name)}</td><td class="mono">${fmtBytes(b.bytes)}</td></tr>
+    `).join('') || '<tr><td colspan="3" class="muted">暂无备份文件</td></tr>';
+  } catch (e) {}
+}
+
+async function openDetail(id, start = 0) {
+  curDetailId = id; curTurnStart = start;
+  try {
+    const d = await api(`/api/detail?id=${encodeURIComponent(id)}&turn_start=${start}&turn_limit=20&max_chars=16000`);
+    if (!d) { toast('未找到记录'); return; }
+    document.getElementById('dr-title').textContent = `${d.kind.toUpperCase()} 详情`;
+    document.getElementById('dr-id').textContent = d.id;
+    document.getElementById('dr-body').textContent = d.content;
+    const pager = document.getElementById('dr-pager');
+    if (d.kind === 'session' && d.total_turns != null) {
+      curTotalTurns = d.total_turns;
+      pager.style.display = 'flex';
+      document.getElementById('dr-turn-info').textContent = `轮次 ${start} ~ ${Math.min(start + 20, d.total_turns)} / 共 ${d.total_turns} 轮`;
+    } else {
+      pager.style.display = 'none';
+    }
+    const edges = d.edges || [];
+    document.getElementById('dr-edges').innerHTML = edges.length
+      ? `<h4>双时态演化关系边</h4>` + edges.map(e => `<div class="mono muted">${esc(e.src_uid)} --[${esc(e.rel_type)}]--> ${esc(e.dst_uid)} (${esc(e.note)})</div>`).join('')
+      : '';
+    document.getElementById('drawer-bg').classList.add('open');
+  } catch (e) { toast('读取详情失败: ' + e.message); }
+}
+function pageSession(delta) {
+  const next = Math.max(0, Math.min(curTurnStart + delta, Math.max(0, curTotalTurns - 1)));
+  openDetail(curDetailId, next);
+}
+function closeDrawer() { document.getElementById('drawer-bg').classList.remove('open'); }
+
+function toggleCardForm() {
+  const b = document.getElementById('new-card-box');
+  b.style.display = b.style.display === 'none' ? 'block' : 'none';
+}
+async function submitCard() {
+  const projects = document.getElementById('nc-proj').value.split(',').map(s => s.trim()).filter(Boolean);
+  try {
+    await api('/api/op', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        op: 'save',
+        params: {
+          title: document.getElementById('nc-title').value,
+          category: document.getElementById('nc-cat').value,
+          summary: document.getElementById('nc-summary').value,
+          content: document.getElementById('nc-body').value,
+          origin_agent: 'user',
+          projects,
+          global_scope: document.getElementById('nc-global').checked,
+          confidence: 'verified',
+          pinned: document.getElementById('nc-pin').checked
+        }
+      })
+    });
+    toast('L2 共识卡片已保存并同步索引');
+    toggleCardForm();
+    loadMemories();
+  } catch (e) { toast('保存被门禁拦截: ' + e.message); }
+}
+async function togglePin(id, pinned) {
+  try {
+    await api('/api/op', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ op: 'pin', params: { id, pinned } }) });
+    toast(pinned ? '已置顶 Pin' : '已取消 Pin');
+    loadMemories();
+  } catch (e) { toast(e.message); }
+}
+async function depItem(id) {
+  if (!confirm('确认将此卡片软归档为 retired？（不会删除原文件）')) return;
+  try {
+    await api('/api/op', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ op: 'deprecate', params: { id, state: 'retired' } }) });
+    toast('已软归档');
+    loadMemories();
+  } catch (e) { toast(e.message); }
+}
+
+function toggleHoForm() {
+  const b = document.getElementById('new-ho-box');
+  b.style.display = b.style.display === 'none' ? 'block' : 'none';
+}
+async function submitHandoff() {
+  try {
+    await api('/api/op', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        op: 'handoff',
+        params: {
+          action: 'create',
+          title: document.getElementById('ho-title').value,
+          project: document.getElementById('ho-proj').value,
+          from_agent: document.getElementById('ho-from').value,
+          goal: document.getElementById('ho-goal').value,
+          done_summary: document.getElementById('ho-done').value,
+          blockers: document.getElementById('ho-block').value,
+          next_steps: document.getElementById('ho-next').value
+        }
+      })
+    });
+    toast('跨端交接单已创建');
+    toggleHoForm();
+    loadHandoffs();
+  } catch (e) { toast(e.message); }
+}
+async function closeHandoff(id) {
+  try {
+    await api('/api/op', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ op: 'handoff', params: { action: 'close', handoff_id: id } }) });
+    toast('交接单已结单关闭');
+    loadHandoffs();
+  } catch (e) { toast(e.message); }
+}
+
+async function runOps(op) {
+  document.getElementById('ops-out').textContent = '执行中...';
+  try {
+    const res = await api('/api/op', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ op, params: {} }) });
+    document.getElementById('ops-out').textContent = JSON.stringify(res, null, 2);
+    toast(op + ' 执行完成');
+    if (op === 'backup') loadBackups();
+    loadOverview();
+  } catch (e) { document.getElementById('ops-out').textContent = 'Error: ' + e.message; }
+}
+async function quickOp(op) {
+  try {
+    const res = await api('/api/op', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ op, params: {} }) });
+    toast(`${op} 完成`);
+    loadOverview();
+  } catch (e) { toast(e.message); }
+}
+
+loadOverview();
+</script>
+</body>
+</html>

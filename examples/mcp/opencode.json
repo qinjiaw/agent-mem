@@ -1,0 +1,9 @@
+{
+  "mcp": {
+    "agent-mem": {
+      "type": "local",
+      "command": ["/path/to/.agent-mem/bin/agent-mem", "mcp"],
+      "enabled": true
+    }
+  }
+}

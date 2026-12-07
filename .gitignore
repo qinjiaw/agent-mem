@@ -1,0 +1,21 @@
+# Rust build artifacts
+/target
+**/*.rs.bk
+*.pdb
+
+# Local mirror / machine-specific cargo overrides
+.cargo/config.toml
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+*.tmp
+*.bak*
+
+# Local runtime/test scratch directories
+.agent-mem-test/
+*.amem.tar.zst

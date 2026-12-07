@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "agent-mem": {
+      "type": "stdio",
+      "command": "/path/to/.agent-mem/bin/agent-mem",
+      "args": ["mcp"]
+    }
+  }
+}

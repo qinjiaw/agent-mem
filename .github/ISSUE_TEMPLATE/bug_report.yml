@@ -1,0 +1,31 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in agent-mem
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Thank you for reporting an issue! Please make sure no secrets or private file contents are pasted below.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run `agent-mem ...`
+        2. Observe ...
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: OS & Agent Environment
+      placeholder: "macOS 15 (Apple Silicon) / Codex CLI 0.172 / Claude Code 2.1"
+    validations:
+      required: true

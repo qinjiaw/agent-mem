@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "user": "alice",
+  "root_dir": "/home/alice/.agent-mem",
+  "canonical_dir": "/home/alice/.agent-mem/canonical",
+  "index_dir": "/home/alice/.agent-mem/index",
+  "backups_dir": "/home/alice/.agent-mem/backups",
+  "runtime_dir": "/home/alice/.agent-mem/runtime",
+  "logs_dir": "/home/alice/.agent-mem/logs",
+  "exclude_path_substrings": [
+    "-claude-mem-observer-sessions",
+    ".claude-mem/observer-sessions"
+  ],
+  "exclude_title_prefixes": [
+    "[Memory Sync]",
+    "[Memory Review]"
+  ],
+  "sources": {
+    "antigravity_brain_dir": "/home/alice/.gemini/antigravity/brain",
+    "antigravity_projects_dir": "/home/alice/.gemini/config/projects",
+    "antigravity_summaries_db": "/home/alice/.gemini/antigravity/conversation_summaries.db",
+    "antigravity_obsidian_memory_dir": "",
+    "codex_sessions_dir": "/home/alice/.codex/sessions",
+    "codex_archived_dir": "/home/alice/.codex/archived_sessions",
+    "codex_memories_dirs": [
+      "/home/alice/.codex/memories",
+      "/home/alice/.codex/memories_v2"
+    ],
+    "claude_projects_dir": "/home/alice/.claude/projects",
+    "claude_mem_db": "/home/alice/.claude-mem/claude-mem.db"
+  },
+  "governance": {
+    "max_pinned_cards": 12,
+    "max_index_chars": 3500,
+    "handoff_ttl_days": 7,
+    "pin_dormancy_days": 30,
+    "max_summary_chars": 80,
+    "max_turn_chars": 16000
+  },
+  "embedding": {
+    "provider": "none",
+    "base_url": "",
+    "model": "",
+    "dims": 0
+  },
+  "backup": {
+    "daily_retention": 7,
+    "weekly_retention": 4,
+    "include_sessions_by_default": true
+  }
+}

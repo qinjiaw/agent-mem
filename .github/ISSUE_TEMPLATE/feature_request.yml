@@ -1,0 +1,17 @@
+name: Feature Request
+description: Suggest a new Agent adapter, MCP capability, or enhancement
+title: "[Feat]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Problem & Proposed Solution
+      description: Describe the workflow gap and how agent-mem should address it.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Any workarounds or compatibility constraints to keep in mind.
